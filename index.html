@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>注釈</title>
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-content:center;text-align:center;font:18px/2 "Hiragino Mincho ProN","Yu Mincho",serif;background:light-dark(#fff,#141417);color:light-dark(#17171a,#f1efe9)}</style>
+</head><body><p id="m"></p><script>
+{
+// 中身は data.bin に AES-256-GCM で暗号化してある。鍵は本のQRコードの住所（# より後ろ）にだけある
+const K='chu-key',m=document.getElementById('m'),say=t=>{m.innerHTML=t},GATE='本の扉にある<br>QRコードから開きます。';
+let store={};try{store=localStorage}catch{}
+const boot=async()=>{const h=location.hash.slice(1),q=/^k\w{20}$/.test(h);let key=q?h:null;try{key??=store[K]}catch{}
+ if(!key)return say(GATE);
+ say('読み込んでいます');let b;
+ try{const r=await fetch('data.bin');if(!r.ok)throw 0;b=new Uint8Array(await r.arrayBuffer())}catch{return say('読み込めませんでした。<br>通信を確かめて、もう一度開いてください。')}
+ try{const e=new TextEncoder().encode(key),p=await crypto.subtle.importKey('raw',e,'PBKDF2',false,['deriveKey']),k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b.slice(0,16),iterations:200000},p,{name:'AES-GCM',length:256},false,['decrypt']);
+  const z=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(16,28)},k,b.slice(28));
+  window.PACK=JSON.parse(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text())}catch{return say(GATE)}
+ try{store[K]=key}catch{}
+ if(q)history.replaceState(null,'','#home');
+ document.open();document.write(PACK.html);document.close()};
+addEventListener('hashchange',()=>{if(!window.PACK)boot()});boot();
+}
+</script></body></html>
